@@ -18,7 +18,7 @@ with the assistant.
 ## Stack
 
 - Next.js (App Router) + React + TypeScript
-- SQLite via better-sqlite3 + Drizzle ORM (`src/db/`)
+- Postgres via PGlite (runs in-process, no server needed) + Drizzle ORM (`src/db/`)
 - Assistant: Claude via `@anthropic-ai/sdk` (`src/lib/agent/`), with an offline
   fallback when `ANTHROPIC_API_KEY` is not set
 - Tests: Vitest (`tests/`)
@@ -40,7 +40,7 @@ with the assistant.
 ```bash
 npm install
 cp .env.example .env
-npm run db:setup   # create data/pipewise.db and seed the demo user
+npm run db:setup   # create the local database in data/pgdata and seed the demo user
 npm run dev        # http://localhost:3000
 npm run typecheck
 npm test

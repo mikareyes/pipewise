@@ -9,12 +9,12 @@ export const dynamic = "force-dynamic";
 export default async function ContactsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const rows = getDb()
+  const rows = await (await getDb())
     .select({ c: contacts, company: companies.name })
     .from(contacts)
     .leftJoin(companies, eq(companies.id, contacts.companyId))
     .where(eq(contacts.ownerId, user.id))
-    .all();
+    .orderBy(contacts.id);
   return (
     <>
       <h1>Contacts</h1>

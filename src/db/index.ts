@@ -1,34 +1,37 @@
-import Database from "better-sqlite3";
-import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
 import * as schema from "./schema";
 
+/**
+ * Postgres via PGlite (Postgres compiled to WebAssembly): no server or native build
+ * needed. Data lives in DATABASE_DIR. Keep this SQL in sync with schema.ts.
+ */
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   timezone TEXT NOT NULL DEFAULT 'America/New_York',
-  created_at TEXT NOT NULL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires_at TEXT NOT NULL
+  expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE TABLE IF NOT EXISTS companies (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   domain TEXT,
   industry TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS contacts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL,
   first_name TEXT NOT NULL,
@@ -36,33 +39,32 @@ CREATE TABLE IF NOT EXISTS contacts (
   email TEXT,
   phone TEXT,
   title TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS notes (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   contact_id INTEGER REFERENCES contacts(id) ON DELETE CASCADE,
   body TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 `;
 
-export type DB = BetterSQLite3Database<typeof schema>;
+export type DB = PgliteDatabase<typeof schema>;
 
-export function openDb(path = process.env.DATABASE_PATH ?? "data/pipewise.db"): DB {
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-  const sqlite = new Database(path);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  sqlite.exec(SCHEMA_SQL);
-  return drizzle(sqlite, { schema });
+/** Open a database. Pass "memory://" for a throwaway in-memory database (tests). */
+export async function openDb(dir = process.env.DATABASE_DIR ?? "data/pgdata"): Promise<DB> {
+  if (!dir.startsWith("memory://")) mkdirSync(dir, { recursive: true });
+  const client = new PGlite(dir);
+  await client.exec(SCHEMA_SQL);
+  return drizzle(client, { schema });
 }
 
-const globalForDb = globalThis as unknown as { __pipewiseDb?: DB };
+const globalForDb = globalThis as unknown as { __pipewiseDb?: Promise<DB> };
 
-/** Shared connection for the running app. Tests should call openDb(":memory:") instead. */
-export function getDb(): DB {
+/** Shared connection for the running app. Tests should call openDb("memory://") instead. */
+export function getDb(): Promise<DB> {
   globalForDb.__pipewiseDb ??= openDb();
   return globalForDb.__pipewiseDb;
 }

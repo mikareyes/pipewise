@@ -4,7 +4,7 @@ A lightweight CRM for small sales teams, with a built-in AI assistant.
 
 - Contacts and companies, per user
 - An assistant that can search your CRM and take notes for you
-- Next.js, TypeScript, SQLite (Drizzle)
+- Next.js, TypeScript, Postgres (PGlite + Drizzle)
 
 ## Getting started
 

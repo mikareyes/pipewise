@@ -5,23 +5,21 @@ import { hashPassword } from "@/lib/password";
 
 export const DEMO_USER = { email: "demo@pipewise.dev", password: "demo1234", name: "Dana Ortiz" };
 
-export function seed(db: DB) {
-  const existing = db.select().from(users).where(eq(users.email, DEMO_USER.email)).get();
+export async function seed(db: DB) {
+  const [existing] = await db.select().from(users).where(eq(users.email, DEMO_USER.email));
   if (existing) return existing;
-  const now = new Date().toISOString();
-  const user = db
+  const [user] = await db
     .insert(users)
-    .values({ email: DEMO_USER.email, name: DEMO_USER.name, passwordHash: hashPassword(DEMO_USER.password), createdAt: now })
-    .returning()
-    .get();
+    .values({ email: DEMO_USER.email, name: DEMO_USER.name, passwordHash: hashPassword(DEMO_USER.password) })
+    .returning();
 
-  const acme = db.insert(companies).values({ ownerId: user.id, name: "Acme Logistics", domain: "acmelogistics.com", industry: "Logistics", createdAt: now, updatedAt: now }).returning().get();
-  const bloom = db.insert(companies).values({ ownerId: user.id, name: "Bloom Dental", domain: "bloomdental.co", industry: "Healthcare", createdAt: now, updatedAt: now }).returning().get();
+  const [acme] = await db.insert(companies).values({ ownerId: user.id, name: "Acme Logistics", domain: "acmelogistics.com", industry: "Logistics" }).returning();
+  const [bloom] = await db.insert(companies).values({ ownerId: user.id, name: "Bloom Dental", domain: "bloomdental.co", industry: "Healthcare" }).returning();
 
-  db.insert(contacts).values([
-    { ownerId: user.id, companyId: acme.id, firstName: "Priya", lastName: "Shah", email: "priya@acmelogistics.com", title: "VP Operations", createdAt: now, updatedAt: now },
-    { ownerId: user.id, companyId: acme.id, firstName: "Tom", lastName: "Becker", email: "tom@acmelogistics.com", title: "Procurement Lead", createdAt: now, updatedAt: now },
-    { ownerId: user.id, companyId: bloom.id, firstName: "Grace", lastName: "Lin", email: "grace@bloomdental.co", title: "Office Manager", createdAt: now, updatedAt: now },
-  ]).run();
+  await db.insert(contacts).values([
+    { ownerId: user.id, companyId: acme.id, firstName: "Priya", lastName: "Shah", email: "priya@acmelogistics.com", title: "VP Operations" },
+    { ownerId: user.id, companyId: acme.id, firstName: "Tom", lastName: "Becker", email: "tom@acmelogistics.com", title: "Procurement Lead" },
+    { ownerId: user.id, companyId: bloom.id, firstName: "Grace", lastName: "Lin", email: "grace@bloomdental.co", title: "Office Manager" },
+  ]);
   return user;
 }

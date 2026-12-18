@@ -9,20 +9,20 @@ const COOKIE = "pw_session";
 const SESSION_DAYS = 14;
 
 export async function signIn(email: string, password: string): Promise<User | null> {
-  const db = getDb();
-  const user = db.select().from(users).where(eq(users.email, email.toLowerCase().trim())).get();
+  const db = await getDb();
+  const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase().trim()));
   if (!user || !verifyPassword(password, user.passwordHash)) return null;
   const id = randomBytes(24).toString("hex");
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString();
-  db.insert(sessions).values({ id, userId: user.id, expiresAt }).run();
-  (await cookies()).set(COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", expires: new Date(expiresAt) });
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await db.insert(sessions).values({ id, userId: user.id, expiresAt });
+  (await cookies()).set(COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", expires: expiresAt });
   return user;
 }
 
 export async function signOut() {
   const jar = await cookies();
   const id = jar.get(COOKIE)?.value;
-  if (id) getDb().delete(sessions).where(eq(sessions.id, id)).run();
+  if (id) await (await getDb()).delete(sessions).where(eq(sessions.id, id));
   jar.delete(COOKIE);
 }
 
@@ -30,11 +30,10 @@ export async function signOut() {
 export async function getCurrentUser(): Promise<User | null> {
   const id = (await cookies()).get(COOKIE)?.value;
   if (!id) return null;
-  const row = getDb()
+  const [row] = await (await getDb())
     .select({ user: users })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date().toISOString())))
-    .get();
+    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date())));
   return row?.user ?? null;
 }

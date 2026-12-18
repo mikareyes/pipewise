@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq, like, or } from "drizzle-orm";
+import { and, eq, ilike, or } from "drizzle-orm";
 import type { DB } from "@/db";
 import { companies, contacts, notes, type User } from "@/db/schema";
 
@@ -44,11 +44,10 @@ export const searchContacts = defineTool({
       .where(
         and(
           eq(contacts.ownerId, user.id),
-          or(like(contacts.firstName, q), like(contacts.lastName, q), like(contacts.email, q), like(companies.name, q)),
+          or(ilike(contacts.firstName, q), ilike(contacts.lastName, q), ilike(contacts.email, q), ilike(companies.name, q)),
         ),
       )
-      .limit(20)
-      .all();
+      .limit(20);
   },
 });
 
@@ -56,15 +55,17 @@ export const listCompanies = defineTool({
   name: "list_companies",
   description: "List the companies in the user's CRM.",
   input: z.object({}),
-  run: (_input, { db, user }) => db.select().from(companies).where(eq(companies.ownerId, user.id)).all(),
+  run: (_input, { db, user }) => db.select().from(companies).where(eq(companies.ownerId, user.id)),
 });
 
 export const addNote = defineTool({
   name: "add_note",
   description: "Save a note, optionally attached to a contact.",
   input: z.object({ body: z.string().min(1), contactId: z.number().int().optional() }),
-  run: ({ body, contactId }, { db, user }) =>
-    db.insert(notes).values({ ownerId: user.id, contactId, body, createdAt: new Date().toISOString() }).returning().get(),
+  run: async ({ body, contactId }, { db, user }) => {
+    const [note] = await db.insert(notes).values({ ownerId: user.id, contactId, body }).returning();
+    return note;
+  },
 });
 
 export const tools: Tool[] = [searchContacts, listCompanies, addNote];

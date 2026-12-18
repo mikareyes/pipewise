@@ -2,7 +2,6 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
-data/*.db
-data/*.db-*
+data/pgdata/
 .env
 .env.local
